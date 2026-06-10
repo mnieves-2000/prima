@@ -1,0 +1,11 @@
+# Overrides for a local Kubernetes cluster (minikube / kind) + LocalStack.
+# Usage: helm install user-service ./user-service -f values.localstack.yaml
+
+image:
+  # Image must be built locally and loaded into the cluster — no registry pull.
+  pullPolicy: Never
+
+aws:
+  endpointUrl: "http://host.docker.internal:5566"
+  accessKeyId: "test"
+  secretAccessKey: "test"

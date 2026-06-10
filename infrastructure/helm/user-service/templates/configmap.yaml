@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "user-service.fullname" . }}
+  labels:
+    {{- include "user-service.labels" . | nindent 4 }}
+data:
+  AWS_REGION: {{ .Values.aws.region | quote }}
+  AWS_ENDPOINT_URL: {{ .Values.aws.endpointUrl | quote }}
+  DYNAMODB_TABLE: {{ .Values.aws.dynamodbTable | quote }}
+  S3_BUCKET: {{ .Values.aws.s3Bucket | quote }}
+  LOG_LEVEL: {{ .Values.app.logLevel | quote }}

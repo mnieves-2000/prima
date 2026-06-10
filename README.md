@@ -316,6 +316,54 @@ Run these within `infrastructure/terraform/`:
 * `make plan` / `make apply` / `make destroy`: Manage LocalStack infrastructure.
 * `make plan-aws` / `make apply-aws` / `make destroy-aws`: Manage real AWS infrastructure.
 
+## Deployment with Helm
+
+The project includes a Helm chart located in `infrastructure/helm/user-service/` to deploy the application to a Kubernetes cluster (e.g. Minikube, Kind, or EKS).
+
+### 1. Local Kubernetes Deployment (Minikube / Kind)
+
+To deploy the service locally using Minikube or Kind and connect it to LocalStack:
+
+1. **Build the Docker image locally**:
+   Ensure your local shell is configured to talk to your cluster's Docker daemon (e.g. `eval $(minikube docker-env)`), then build the image:
+   ```bash
+   docker build -t user-service:latest .
+   ```
+
+2. **Deploy using the LocalStack overrides values file**:
+   Install the chart from the `infrastructure/helm` directory, specifying the local overrides values file:
+   ```bash
+   helm install user-service ./infrastructure/helm/user-service -f ./infrastructure/helm/user-service/values.localstack.yaml
+   ```
+   *Note: This configuration sets the image pull policy to `Never` so it uses the locally built image, and routes AWS requests to `http://host.docker.internal:5566` where LocalStack is hosted.*
+
+### 2. Production Kubernetes Deployment (EKS / GKE)
+
+For a production deployment using real AWS credentials/resources:
+
+1. **Configure standard values**:
+   You can either modify the values inside `infrastructure/helm/user-service/values.yaml` directly or create a custom overrides file (e.g., `values.prod.yaml`):
+   ```yaml
+   aws:
+     region: us-east-1
+     dynamodbTable: users
+     s3Bucket: user-avatars
+     accessKeyId: "YOUR_PROD_ACCESS_KEY_ID"
+     secretAccessKey: "YOUR_PROD_SECRET_ACCESS_KEY"
+   ```
+   *Note: On AWS clusters like EKS, we recommend using IAM Roles for Service Accounts (IRSA) instead of raw static credentials in Secrets. In this case, keep `accessKeyId` and `secretAccessKey` empty so Boto3 falls back to the IAM execution role credentials.*
+
+2. **Deploy the chart**:
+   ```bash
+   helm install user-service ./infrastructure/helm/user-service -f values.prod.yaml
+   ```
+
+### 3. Cleanup Deployment
+To uninstall/delete the deployment:
+```bash
+helm uninstall user-service
+```
+
 ## Environment Variables
 
 | Variable | Description | Default |
