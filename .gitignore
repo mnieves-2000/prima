@@ -39,3 +39,13 @@ htmlcov/
 
 # macOS
 .DS_Store
+
+# Terraform state and provider cache — never commit these.
+.terraform/
+.terraform.lock.hcl
+terraform.tfstate
+terraform.tfstate.backup
+*.tfplan
+
+# Local variable overrides — may contain credentials.
+terraform.tfvars

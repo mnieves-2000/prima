@@ -161,41 +161,102 @@ which python                 # should point inside the venv when activated
 - Python 3.12+
 - [Poetry](https://python-poetry.org)
 - Docker + Docker Compose
-- AWS CLI (for LocalStack scripts)
-- [LocalStack](https://localstack.cloud) running locally
+- AWS CLI
+- [LocalStack](https://localstack.cloud) (running locally on port `5566`)
 
-### Local Development
+---
 
-**1. Install dependencies**
+### Option 1: Running the Application without Docker (Local Development)
+
+This method runs the FastAPI application directly on your host machine, using LocalStack to mock AWS services.
+
+**1. Start LocalStack**
+Ensure LocalStack is running on your system:
+```bash
+localstack start -d
+```
+
+**2. Provision Infrastructure using AWS CLI**
+Run the following commands to create the required DynamoDB table and S3 bucket in LocalStack:
+```bash
+# Create DynamoDB table
+aws dynamodb create-table \
+  --table-name users \
+  --attribute-definitions AttributeName=email,AttributeType=S \
+  --key-schema AttributeName=email,KeyType=HASH \
+  --billing-mode PAY_PER_REQUEST \
+  --endpoint-url http://localhost:5566
+
+# Create S3 bucket
+aws s3 mb s3://user-avatars --endpoint-url http://localhost:5566
+```
+
+**3. Install Python Dependencies**
+Install the dependencies inside a virtual environment:
 ```bash
 poetry install
 ```
 
-**2. Configure environment**
+**4. Configure Environment Variables**
+Copy the template `.env` file:
 ```bash
 cp .env.example .env
-# Edit .env — set AWS_ENDPOINT_URL to your LocalStack address
+```
+Make sure `.env` is updated with your LocalStack endpoint:
+```env
+AWS_ENDPOINT_URL=http://localhost:5566
 ```
 
-**3. Create AWS resources in LocalStack**
-```bash
-./scripts/setup_localstack.sh
-```
-
-**4. Start the API**
+**5. Start the FastAPI App**
 ```bash
 poetry run uvicorn app.main:app --reload --port 8000
 ```
+The API will be available at `http://localhost:8000` and the interactive Swagger docs at `http://localhost:8000/docs`.
 
-### Docker
+---
 
+### Option 2: Running the Application with Docker
+
+This method builds and runs the FastAPI application inside a container.
+
+**1. Start LocalStack**
+Ensure LocalStack is running on your system:
+```bash
+localstack start -d
+```
+
+**2. Provision Infrastructure**
+Ensure you have created the S3 bucket and DynamoDB table in LocalStack (same as Step 2 of Option 1):
+```bash
+# Create DynamoDB table
+aws dynamodb create-table \
+  --table-name users \
+  --attribute-definitions AttributeName=email,AttributeType=S \
+  --key-schema AttributeName=email,KeyType=HASH \
+  --billing-mode PAY_PER_REQUEST \
+  --endpoint-url http://localhost:5566
+
+# Create S3 bucket
+aws s3 mb s3://user-avatars --endpoint-url http://localhost:5566
+```
+
+**3. Configure Environment Variables**
+Copy the template `.env` file:
+```bash
+cp .env.example .env
+```
+Since the container runs inside the Docker network, it must reach the host's loopback interface to connect to LocalStack. Update `.env` to point to the host:
+```env
+AWS_ENDPOINT_URL=http://host.docker.internal:5566
+```
+
+**4. Start the Application via Docker Compose**
 ```bash
 docker-compose up --build
 ```
+The API will be available at `http://localhost:8000`.
 
-The API is available at `http://localhost:8000`.
-
-> **Note:** When running inside Docker, set `AWS_ENDPOINT_URL=http://host.docker.internal:5566` in your `.env` so the container can reach LocalStack on the host.
+---
 
 ### Running Tests
 
