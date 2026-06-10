@@ -1,0 +1,6 @@
+# Global owners by default
+*       @mnieves-2000
+
+# Specific directories and files
+/app/    @mnieves-2000
+/tests/  @mnieves-2000

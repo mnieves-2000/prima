@@ -1,3 +1,255 @@
-# prima
-# prima
-# prima
+# User Service
+
+A REST API for user management built with FastAPI, backed by AWS DynamoDB and S3.
+
+## Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/v1/health` | Health check |
+| GET | `/v1/users/` | List all users |
+| GET | `/v1/users/{id}` | Get a user by ID |
+| POST | `/v1/users/` | Create a user (multipart: name, email, avatar file) |
+
+Interactive docs available at `http://localhost:8000/docs` (Swagger UI) once the server is running.
+
+## Project Structure
+
+```
+app/
+├── main.py                  # FastAPI app factory and lifespan
+├── config.py                # Environment-based configuration
+├── logging_config.py        # Structured logging setup
+├── api/
+│   ├── deps.py              # Dependency injection
+│   └── v1/
+│       ├── router.py        # Route aggregator
+│       ├── users.py         # User endpoints
+│       └── health.py        # Health endpoint
+├── models/
+│   └── user.py              # Request/response schemas
+├── services/
+│   ├── user_service.py      # Business logic
+│   └── s3_service.py        # S3 upload operations
+├── repositories/
+│   └── user_repository.py   # DynamoDB access layer
+├── aws/
+│   └── clients.py           # boto3 client factories
+└── exceptions/
+    ├── errors.py            # Custom exception hierarchy
+    └── handlers.py          # HTTP error responses
+tests/
+scripts/
+├── setup_localstack.sh      # Create AWS resources in LocalStack
+└── test_api.sh              # Manual curl-based tests
+```
+
+## Libraries
+
+### [FastAPI](https://fastapi.tiangolo.com)
+Web framework for building APIs with Python. Chosen for its automatic OpenAPI/Swagger documentation, native Pydantic v2 integration for request validation, and async support. Endpoint parameter types and response models are declared once and enforced automatically.
+
+### [Pydantic](https://docs.pydantic.dev)
+Data validation library used for request/response schemas (`UserCreate`, `UserRead`) and configuration (`pydantic-settings`). Invalid input (bad email, missing fields) is rejected with a structured 422 response before the handler runs.
+
+### [pydantic-settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/)
+Extends Pydantic to load configuration from environment variables and `.env` files. All settings are typed and validated at startup — the app fails fast if a required variable is missing rather than failing at runtime.
+
+### [boto3](https://boto3.amazonaws.com/v1/documentation/api/latest/index.html)
+Official AWS SDK for Python. Used to interact with DynamoDB (user storage) and S3 (avatar storage). Client factories in `app/aws/clients.py` are created per-request (no module-level singletons) so that moto can intercept them correctly during tests.
+
+### [tenacity](https://tenacity.readthedocs.io)
+Retry library used to handle transient AWS failures. All DynamoDB and S3 operations are decorated with `@retry` using exponential backoff (3 attempts, 0.5s–4s wait). Retries only trigger on `ClientError`, so business errors like `UserNotFoundError` propagate immediately.
+
+```python
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=1, min=0.5, max=4),
+    retry=retry_if_exception_type(ClientError),
+    reraise=True,
+)
+```
+
+### [structlog](https://www.structlog.org)
+Structured logging library that outputs JSON in production and human-readable output in debug mode. Every log entry is a key-value dict, making it easy to query in log aggregators (Splunk, Datadog, CloudWatch). Bridges stdlib logging so boto3 and uvicorn logs flow through the same pipeline.
+
+### [uvicorn](https://www.uvicorn.org)
+ASGI server that runs the FastAPI application. Used with the `standard` extras for production-grade performance (uvloop, httptools).
+
+### [moto](https://docs.getmoto.org)
+AWS service mocking library for tests. Wraps boto3 at the botocore level via `mock_aws()`, intercepting all DynamoDB and S3 calls without requiring real AWS credentials or a running LocalStack. Each test runs with a fresh table and bucket.
+
+## Dependency Management
+
+### Poetry
+
+[Poetry](https://python-poetry.org) is the package manager for this project. It handles three things in one tool: declaring dependencies, resolving a consistent lock file, and managing an isolated virtual environment.
+
+**Install Poetry** (once, system-wide):
+```bash
+curl -sSL https://install.python-poetry.org | python3 -
+```
+
+**Core commands:**
+
+| Command | What it does |
+|---------|-------------|
+| `poetry install` | Create/update the venv and install every dependency in `poetry.lock` |
+| `poetry install --only main` | Install only runtime dependencies, skip dev group |
+| `poetry add <pkg>` | Add a runtime dependency, update `pyproject.toml` and `poetry.lock` |
+| `poetry add --group dev <pkg>` | Add a dev-only dependency |
+| `poetry remove <pkg>` | Remove a dependency |
+| `poetry update` | Re-solve all dependencies and write a new `poetry.lock` |
+| `poetry run <cmd>` | Run a command inside the venv without activating it |
+| `poetry shell` | Spawn a sub-shell with the venv activated |
+| `poetry env info` | Show where the venv lives and which Python it uses |
+
+### pyproject.toml
+
+`pyproject.toml` is the single source of truth for the project. The relevant sections:
+
+```toml
+[tool.poetry.dependencies]   # Runtime — installed in production and dev
+python = "^3.12"
+fastapi = "^0.115.0"
+...
+
+[tool.poetry.group.dev.dependencies]  # Dev-only — tests, linting, type checking
+pytest = "^8.2"
+ruff   = "^0.5"
+mypy   = "^1.10"
+...
+```
+
+Version constraints use the caret (`^`) operator: `^1.34` means `>=1.34.0, <2.0.0`. Poetry will never upgrade across a major version automatically.
+
+`poetry.lock` is the resolved, pinned version of every package in the dependency tree. It should always be committed so every developer and CI run installs identical versions. Never edit it by hand — `poetry update` rewrites it.
+
+### Virtual environments
+
+Poetry creates one venv per project, stored outside the project directory by default:
+
+```
+~/Library/Caches/pypoetry/virtualenvs/<project-name>-<hash>-py3.12/
+```
+
+To make it easier to find (e.g. for IDE configuration), you can tell Poetry to put the venv inside the project instead:
+
+```bash
+poetry config virtualenvs.in-project true   # applies globally
+poetry install                              # recreates the venv at .venv/
+```
+
+With `virtualenvs.in-project = true` the venv lives at `.venv/` and most IDEs (VS Code, PyCharm) detect it automatically.
+
+**Activating the venv manually** (optional — `poetry run` works without it):
+```bash
+poetry shell                 # spawns a new shell with the venv active
+# or source directly:
+source .venv/bin/activate    # if virtualenvs.in-project is true
+```
+
+**Checking which venv is active:**
+```bash
+poetry env info              # prints path, Python version, and whether it's active
+which python                 # should point inside the venv when activated
+```
+
+## Getting Started
+
+### Prerequisites
+- Python 3.12+
+- [Poetry](https://python-poetry.org)
+- Docker + Docker Compose
+- AWS CLI (for LocalStack scripts)
+- [LocalStack](https://localstack.cloud) running locally
+
+### Local Development
+
+**1. Install dependencies**
+```bash
+poetry install
+```
+
+**2. Configure environment**
+```bash
+cp .env.example .env
+# Edit .env — set AWS_ENDPOINT_URL to your LocalStack address
+```
+
+**3. Create AWS resources in LocalStack**
+```bash
+./scripts/setup_localstack.sh
+```
+
+**4. Start the API**
+```bash
+poetry run uvicorn app.main:app --reload --port 8000
+```
+
+### Docker
+
+```bash
+docker-compose up --build
+```
+
+The API is available at `http://localhost:8000`.
+
+> **Note:** When running inside Docker, set `AWS_ENDPOINT_URL=http://host.docker.internal:5566` in your `.env` so the container can reach LocalStack on the host.
+
+### Running Tests
+
+Tests use moto to mock AWS — no real credentials or LocalStack needed.
+
+```bash
+poetry run pytest tests/ -v --cov=app --cov-report=term-missing
+```
+
+### Manual API Tests
+
+```bash
+./scripts/test_api.sh
+# or against a different host:
+./scripts/test_api.sh http://localhost:8000
+```
+
+## Environment Variables
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `AWS_REGION` | AWS region | `us-east-1` |
+| `AWS_ACCESS_KEY_ID` | AWS access key | — |
+| `AWS_SECRET_ACCESS_KEY` | AWS secret key | — |
+| `AWS_ENDPOINT_URL` | Custom endpoint (LocalStack) | — |
+| `DYNAMODB_TABLE` | DynamoDB table name | `users` |
+| `S3_BUCKET` | S3 bucket name | `user-avatars` |
+| `LOG_LEVEL` | Log level (`DEBUG`, `INFO`, …) | `INFO` |
+
+## User Schema
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "name": "Alice",
+  "email": "alice@example.com",
+  "avatar_url": "https://user-avatars.s3.us-east-1.amazonaws.com/avatars/abc123/alice.png",
+  "created_at": "2026-06-09T21:00:00Z"
+}
+```
+
+`POST /v1/users/` accepts `multipart/form-data`:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | string | User's full name |
+| `email` | string | Valid email address |
+| `avatar` | file | Image file — uploaded to S3 |
+
+## Error Responses
+
+| Status | Cause |
+|--------|-------|
+| 404 | User ID not found |
+| 409 | Email already registered |
+| 422 | Validation error (bad email, missing field) |
+| 503 | AWS service unavailable after retries |
