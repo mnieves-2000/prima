@@ -10,7 +10,6 @@ from app.logging_config import configure_structlog
 
 log = structlog.get_logger()
 
-# comment
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_structlog(settings.log_level)
