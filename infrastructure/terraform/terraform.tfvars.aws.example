@@ -1,0 +1,19 @@
+# Real AWS target — Free Tier compatible.
+# Copy this file to terraform.tfvars, fill in your values, and NEVER commit it.
+#
+# Alternatively, leave aws_access_key_id / aws_secret_access_key empty and
+# authenticate via the default credential chain:
+#   export AWS_PROFILE=my-profile
+#   aws sso login --profile my-profile
+
+aws_region            = "us-east-1"
+aws_access_key_id     = ""   # or use env var AWS_ACCESS_KEY_ID
+aws_secret_access_key = ""   # or use env var AWS_SECRET_ACCESS_KEY
+aws_endpoint_url      = ""   # empty = target real AWS
+
+# S3 bucket names are globally unique — change this if the default is taken.
+s3_bucket_name        = "user-avatars"
+dynamodb_table_name   = "users"
+
+app_name              = "user-service"
+environment           = "dev"

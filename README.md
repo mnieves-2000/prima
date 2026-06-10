@@ -8,7 +8,7 @@ A REST API for user management built with FastAPI, backed by AWS DynamoDB and S3
 |--------|------|-------------|
 | GET | `/v1/health` | Health check |
 | GET | `/v1/users/` | List all users |
-| GET | `/v1/users/{id}` | Get a user by ID |
+| GET | `/v1/users/{email}` | Get a user by email |
 | POST | `/v1/users/` | Create a user (multipart: name, email, avatar file) |
 
 Interactive docs available at `http://localhost:8000/docs` (Swagger UI) once the server is running.
@@ -274,6 +274,48 @@ poetry run pytest tests/ -v --cov=app --cov-report=term-missing
 ./scripts/test_api.sh http://localhost:8000
 ```
 
+## Infrastructure with Terraform
+
+The project includes a Terraform configuration located in `infrastructure/terraform/` to manage cloud infrastructure. It automates the creation of the DynamoDB table, S3 bucket, and IAM roles/policies.
+
+A `Makefile` is provided in that directory to simplify infrastructure commands.
+
+### 1. Provisioning to LocalStack
+If you prefer to use Terraform instead of manual `aws` CLI commands to spin up resources on LocalStack:
+1. Navigate to the Terraform folder:
+   ```bash
+   cd infrastructure/terraform
+   ```
+2. Provision resources:
+   ```bash
+   make apply
+   ```
+3. Generate a `.env` file block with the generated LocalStack developer keys:
+   ```bash
+   make env
+   ```
+
+### 2. Provisioning to Real AWS
+To deploy to a real AWS environment:
+1. Copy the AWS variables template:
+   ```bash
+   cd infrastructure/terraform
+   cp terraform.tfvars.aws.example terraform.tfvars.aws
+   ```
+2. Edit `terraform.tfvars.aws` to fill in your real AWS credentials and configuration.
+3. Apply the configuration:
+   ```bash
+   make apply-aws
+   ```
+
+### 3. Summary of Makefile Targets
+Run these within `infrastructure/terraform/`:
+* `make init`: Initialize Terraform.
+* `make fmt`: Auto-format all Terraform configurations.
+* `make validate`: Validate configuration syntax.
+* `make plan` / `make apply` / `make destroy`: Manage LocalStack infrastructure.
+* `make plan-aws` / `make apply-aws` / `make destroy-aws`: Manage real AWS infrastructure.
+
 ## Environment Variables
 
 | Variable | Description | Default |
@@ -290,11 +332,9 @@ poetry run pytest tests/ -v --cov=app --cov-report=term-missing
 
 ```json
 {
-  "id": "550e8400-e29b-41d4-a716-446655440000",
   "name": "Alice",
   "email": "alice@example.com",
-  "avatar_url": "https://user-avatars.s3.us-east-1.amazonaws.com/avatars/abc123/alice.png",
-  "created_at": "2026-06-09T21:00:00Z"
+  "avatar_url": "https://user-avatars.s3.us-east-1.amazonaws.com/avatars/abc123/alice.png"
 }
 ```
 
@@ -310,7 +350,7 @@ poetry run pytest tests/ -v --cov=app --cov-report=term-missing
 
 | Status | Cause |
 |--------|-------|
-| 404 | User ID not found |
+| 404 | User email not found |
 | 409 | Email already registered |
 | 422 | Validation error (bad email, missing field) |
 | 503 | AWS service unavailable after retries |

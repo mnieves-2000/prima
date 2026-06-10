@@ -1,0 +1,11 @@
+# LocalStack CE target — uses fake credentials accepted by LocalStack.
+# Run `localstack start` (or `docker compose up localstack`) before applying.
+
+aws_region            = "us-east-1"
+aws_access_key_id     = "test"
+aws_secret_access_key = "test"
+aws_endpoint_url      = "http://localhost:5566"
+dynamodb_table_name   = "users"
+s3_bucket_name        = "user-avatars"
+app_name              = "user-service"
+environment           = "local"
