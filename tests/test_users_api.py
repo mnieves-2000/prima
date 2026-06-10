@@ -1,3 +1,4 @@
+import httpx
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -7,7 +8,7 @@ client = TestClient(app)
 _AVATAR = ("avatar.png", b"fake-image-bytes", "image/png")
 
 
-def _post_user(name: str = "Alice", email: str = "alice@example.com") -> dict:
+def _post_user(name: str = "Alice", email: str = "alice@example.com") -> httpx.Response:
     response = client.post(
         "/v1/users/",
         data={"name": name, "email": email},

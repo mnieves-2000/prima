@@ -8,19 +8,17 @@ from app.exceptions.errors import AWSServiceError, UserNotFoundError
 
 log = structlog.get_logger()
 
-_RETRY = dict(
-    stop=stop_after_attempt(3),
-    wait=wait_exponential(multiplier=1, min=0.5, max=4),
-    retry=retry_if_exception_type(ClientError),
-    reraise=True,
-)
-
 
 class UserRepository:
     def _table(self):
         return get_dynamodb_resource().Table(settings.dynamodb_table)
 
-    @retry(**_RETRY)
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=0.5, max=4),
+        retry=retry_if_exception_type(ClientError),
+        reraise=True,
+    )
     def get_all(self) -> list[dict]:
         try:
             response = self._table().scan()
@@ -28,7 +26,12 @@ class UserRepository:
         except ClientError as exc:
             raise AWSServiceError("dynamodb", "scan", exc) from exc
 
-    @retry(**_RETRY)
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=0.5, max=4),
+        retry=retry_if_exception_type(ClientError),
+        reraise=True,
+    )
     def get_by_email(self, email: str) -> dict:
         try:
             response = self._table().get_item(Key={"email": email})
@@ -39,7 +42,12 @@ class UserRepository:
             raise UserNotFoundError(email)
         return item
 
-    @retry(**_RETRY)
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=0.5, max=4),
+        retry=retry_if_exception_type(ClientError),
+        reraise=True,
+    )
     def create(self, data: dict) -> dict:
         try:
             self._table().put_item(Item=data)

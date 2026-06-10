@@ -14,6 +14,7 @@ def configure_structlog(log_level: str = "INFO") -> None:
         structlog.processors.format_exc_info,
     ]
 
+    renderer: structlog.types.Processor
     if log_level == "DEBUG":
         renderer = structlog.dev.ConsoleRenderer()
     else:
@@ -21,9 +22,7 @@ def configure_structlog(log_level: str = "INFO") -> None:
 
     structlog.configure(
         processors=shared_processors + [renderer],
-        wrapper_class=structlog.make_filtering_bound_logger(
-            logging.getLevelName(log_level)
-        ),
+        wrapper_class=structlog.make_filtering_bound_logger(logging.getLevelName(log_level)),
         context_class=dict,
         logger_factory=structlog.PrintLoggerFactory(file=sys.stdout),
         cache_logger_on_first_use=True,

@@ -1,4 +1,4 @@
-import io
+from typing import IO
 
 import structlog
 from botocore.exceptions import ClientError
@@ -10,17 +10,15 @@ from app.exceptions.errors import AWSServiceError
 
 log = structlog.get_logger()
 
-_RETRY = dict(
-    stop=stop_after_attempt(3),
-    wait=wait_exponential(multiplier=1, min=0.5, max=4),
-    retry=retry_if_exception_type(ClientError),
-    reraise=True,
-)
-
 
 class S3Service:
-    @retry(**_RETRY)
-    def upload_avatar(self, file_obj: io.IOBase, key: str) -> str:
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=0.5, max=4),
+        retry=retry_if_exception_type(ClientError),
+        reraise=True,
+    )
+    def upload_avatar(self, file_obj: IO[bytes], key: str) -> str:
         client = get_s3_client()
         try:
             client.upload_fileobj(file_obj, settings.s3_bucket, key)
@@ -30,7 +28,12 @@ class S3Service:
         log.info("avatar_uploaded", bucket=settings.s3_bucket, key=key, url=url)
         return url
 
-    @retry(**_RETRY)
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=0.5, max=4),
+        retry=retry_if_exception_type(ClientError),
+        reraise=True,
+    )
     def delete_avatar(self, key: str) -> None:
         client = get_s3_client()
         try:
